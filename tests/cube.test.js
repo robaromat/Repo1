@@ -4,7 +4,8 @@ import { validateCube, solvedFaces, toFaceletString, FACE_ORDER } from '../js/cu
 
 // Exemple de cube mélangé valide (README du solveur de Kociemba).
 const SCRAMBLE = 'DRLUUBFBRBLURRLRUBLRDDFDLFUFUFFDBRDUBRUFLLFDDBFLUBLRBD';
-const FACE_COLOR = { U: 'W', R: 'R', F: 'G', D: 'Y', L: 'O', B: 'B' };
+// Couleurs arbitraires : l'app ne doit dépendre d'aucun schéma de couleurs.
+const FACE_COLOR = { U: 'rose', R: 'violet', F: 'bleu', D: 'bleuclair', L: 'vert', B: 'menthe' };
 
 function facesFromString(s) {
   return Object.fromEntries(FACE_ORDER.map((f, k) =>
@@ -23,7 +24,7 @@ test('cube mélangé valide et chaîne de facettes', () => {
 
 test('mauvais nombre de couleurs', () => {
   const faces = solvedFaces();
-  faces.U[0] = 'Y';
+  faces.U[0] = 'D';
   const r = validateCube(faces);
   assert.equal(r.ok, false);
   assert.match(r.errors[0], /9 fois/);

@@ -16,7 +16,8 @@
       <p class="lead">Prends en photo les 6 faces de ton cube, puis laisse-toi guider étape par étape jusqu'à la résolution.</p>
       <ol class="tips">
         <li>Place-toi dans une pièce bien éclairée, sans reflet direct sur le cube.</li>
-        <li>Garde le <b>blanc en haut</b> et le <b>vert face à toi</b> au départ.</li>
+        <li>Fonctionne avec n'importe quelles couleurs : l'app les apprend à partir des centres.</li>
+        <li>Laisse la même face en haut pendant les 4 premières photos.</li>
         <li>Cadre la face dans la grille, bien à plat.</li>
       </ol>
       <button id="btn-start" class="primary">Commencer le scan</button>
@@ -40,7 +41,7 @@
 
       <p id="scan-warning" class="warning hidden"></p>
 
-      <div class="scan-actions">
+      <div class="scan-actions" id="capture-actions">
         <button id="btn-capture" class="primary">📸 Capturer</button>
         <label class="secondary file-btn">
           🖼️ Importer une photo

@@ -1,27 +1,46 @@
 import {
-  COLORS, COLOR_INFO, FACE_ORDER, FACE_NAMES, SCAN_ORDER,
-  validateCube, toFaceletString,
+  FACE_ORDER, FACE_NAMES, SCAN_ORDER, validateCube, toFaceletString,
 } from './cube.js';
-import { guessColor, classifyAll, sampleFace } from './colors.js';
+import {
+  classifyAll, colorDistance, displayGain, displayRgb, rgbToHex, sampleFace,
+} from './colors.js';
 
-const STORAGE_KEY = 'rubik-coach-scan-v1';
-const GRID_RATIO = 0.8;   // la grille occupe 80 % du viseur
-const WORK_SIZE = 600;    // taille du carré de travail (px)
+const STORAGE_KEY = 'rubik-coach-scan-v2';
+const GRID_RATIO = 0.8;          // la grille occupe 80 % du viseur
+const WORK_SIZE = 600;           // taille du carré de travail (px)
+const SAME_CENTER_DISTANCE = 10; // en dessous, deux centres sont jugés identiques
 
 const $ = (id) => document.getElementById(id);
 
 const state = {
-  faces: {},          // { F: [{rgb, color, manual}, ×9], ... }
+  faces: {},          // { F: [{rgb, color, manual}, ×9], ... } ; color = lettre de face
   step: 0,            // index dans SCAN_ORDER
   singleFace: null,   // face reprise depuis l'écran de vérification
-  pending: null,      // face capturée en attente de validation
+  pending: null,      // 9 couleurs RGB capturées, en attente de validation
   selected: null,     // [face, index] case sélectionnée pour correction
 };
 
 let stream = null;
 let liveTimer = null;
 
-// ---------- Navigation ----------
+// ---------- Utilitaires ----------
+
+/** Couleur d'affichage d'une face : celle de son centre tel que photographié. */
+function faceHex(f) {
+  const face = state.faces[f];
+  if (!face) return null;
+  const centers = FACE_ORDER.filter((x) => state.faces[x]).map((x) => state.faces[x][4].rgb);
+  return rgbToHex(displayRgb(face[4].rgb, displayGain(centers)));
+}
+
+function chip(f) {
+  const hex = faceHex(f);
+  return hex
+    ? `<span class="chip" style="background:${hex}"></span>`
+    : `<b>${FACE_NAMES[f].toLowerCase()}</b>`;
+}
+
+// ---------- Navigation et sauvegarde ----------
 
 function show(screen) {
   document.querySelectorAll('.screen').forEach((s) => s.classList.remove('active'));
@@ -54,11 +73,11 @@ function buildGrid() {
   }
 }
 
-function paintGrid(colors) {
+/** Affiche dans chaque case la couleur lue (telle que vue par la caméra). */
+function paintGrid(rgbs) {
   $('grid').querySelectorAll('.cell').forEach((cell, i) => {
-    const c = colors?.[i];
-    cell.style.setProperty('--sticker', c ? COLOR_INFO[c].hex : 'transparent');
-    cell.classList.toggle('filled', !!c);
+    cell.style.setProperty('--sticker', rgbs ? rgbToHex(rgbs[i]) : 'transparent');
+    cell.classList.toggle('filled', !!rgbs);
   });
 }
 
@@ -81,9 +100,9 @@ async function startCamera() {
     video.srcObject = stream;
     msg.classList.add('hidden');
     liveTimer = setInterval(livePreview, 300);
-  } catch (err) {
+  } catch {
     msg.textContent = 'Accès à la caméra refusé ou impossible. Tu peux importer une photo à la place.';
-    msg.classList.remove('hidden');
+    msg.classList.toggle('hidden', !!state.pending);
   }
 }
 
@@ -94,13 +113,12 @@ function stopCamera() {
   stream = null;
 }
 
-/** Dessine dans le canevas de travail la zone carrée visible du viseur. */
+/** Dessine dans le canevas de travail le carré central de l'image (ce que montre le viseur). */
 function drawVisibleSquare(source, srcW, srcH) {
   const canvas = $('work-canvas');
   canvas.width = WORK_SIZE;
   canvas.height = WORK_SIZE;
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
-  // Le viseur est carré et l'image est en « object-fit: cover » : on garde le carré central.
   const side = Math.min(srcW, srcH);
   ctx.drawImage(source, (srcW - side) / 2, (srcH - side) / 2, side, side, 0, 0, WORK_SIZE, WORK_SIZE);
   return ctx;
@@ -115,8 +133,7 @@ function readFace(ctx) {
 function livePreview() {
   const video = $('video');
   if (state.pending || !video.videoWidth) return;
-  const ctx = drawVisibleSquare(video, video.videoWidth, video.videoHeight);
-  paintGrid(readFace(ctx).map(guessColor));
+  paintGrid(readFace(drawVisibleSquare(video, video.videoWidth, video.videoHeight)));
 }
 
 // ---------- Écran de scan ----------
@@ -132,12 +149,14 @@ function renderScan() {
   $('scan-title').textContent = state.singleFace
     ? `Reprendre la face ${FACE_NAMES[scan.face].toLowerCase()}`
     : `Face ${index + 1} / 6 — ${FACE_NAMES[scan.face]}`;
-  $('scan-instruction').innerHTML = scan.instruction;
+  $('scan-instruction').innerHTML = state.singleFace
+    ? `Tiens le cube comme lors du premier scan de cette face. ${scan.instruction(chip)}`
+    : scan.instruction(chip);
 
   $('progress').innerHTML = SCAN_ORDER.map((s, i) => {
-    const done = !!state.faces[s.face];
-    const cls = i === index ? 'dot current' : done ? 'dot done' : 'dot';
-    return `<span class="${cls}" style="--c:${COLOR_INFO[s.center].hex}"></span>`;
+    const hex = faceHex(s.face);
+    const cls = ['dot', i === index && 'current', hex && 'done'].filter(Boolean).join(' ');
+    return `<span class="${cls}" style="--c:${hex || '#374151'}"></span>`;
   }).join('');
 
   state.pending = null;
@@ -146,34 +165,35 @@ function renderScan() {
   $('scan-warning').classList.add('hidden');
   $('camera-msg').classList.toggle('hidden', !!stream || !$('camera-msg').textContent);
   $('confirm-actions').classList.add('hidden');
-  document.querySelector('.scan-actions:not(.confirm)').classList.remove('hidden');
+  $('capture-actions').classList.remove('hidden');
   paintGrid(null);
 }
 
 function handleCapture(ctx) {
   const scan = currentScan();
   const rgbs = readFace(ctx);
-  const colors = rgbs.map(guessColor);
-  state.pending = rgbs.map((rgb, i) => ({ rgb, color: colors[i], manual: false }));
+  state.pending = rgbs;
 
   const still = $('still');
   still.src = $('work-canvas').toDataURL('image/jpeg', 0.85);
   still.classList.remove('hidden');
   $('video').classList.add('hidden');
-  paintGrid(colors);
   $('camera-msg').classList.add('hidden');
+  paintGrid(rgbs);
 
+  // Un centre identique à une face déjà scannée signale un mauvais mouvement du cube.
+  const twin = FACE_ORDER.find((f) => f !== scan.face && state.faces[f]
+    && colorDistance(state.faces[f][4].rgb, rgbs[4]) < SAME_CENTER_DISTANCE);
   const warn = $('scan-warning');
-  if (colors[4] !== scan.center) {
-    warn.innerHTML = `Le centre détecté semble <b>${COLOR_INFO[colors[4]].name.toLowerCase()}</b> alors que `
-      + `<b>${COLOR_INFO[scan.center].name.toLowerCase()}</b> est attendu. Vérifie l'orientation du cube `
-      + 'ou l\'éclairage (tu pourras corriger à la fin).';
+  if (twin) {
+    warn.innerHTML = `Le centre ressemble beaucoup à celui de la face ${FACE_NAMES[twin].toLowerCase()} ${chip(twin)}. `
+      + 'As-tu bien tourné le cube ? Si les deux couleurs sont vraiment différentes, valide quand même.';
     warn.classList.remove('hidden');
   } else {
     warn.classList.add('hidden');
   }
 
-  document.querySelector('.scan-actions:not(.confirm)').classList.add('hidden');
+  $('capture-actions').classList.add('hidden');
   $('confirm-actions').classList.remove('hidden');
 }
 
@@ -195,10 +215,10 @@ function captureFromFile(file) {
 
 function acceptFace() {
   const scan = currentScan();
-  // Le centre définit la face : on le force à la couleur attendue,
-  // l'utilisateur pourra corriger à l'écran de vérification.
-  state.pending[4].color = scan.center;
-  state.faces[scan.face] = state.pending;
+  // Une reprise de face efface les corrections manuelles faites sur cette face.
+  state.faces[scan.face] = state.pending.map((rgb, i) => ({
+    rgb, color: i === 4 ? scan.face : null, manual: false,
+  }));
   state.pending = null;
   save();
 
@@ -214,14 +234,10 @@ function acceptFace() {
 
 // ---------- Écran de vérification ----------
 
-function allStickers() {
-  return FACE_ORDER.flatMap((f) => state.faces[f]);
-}
-
 function reclassify() {
   if (!FACE_ORDER.every((f) => state.faces[f])) return;
-  const stickers = allStickers();
-  const colors = classifyAll(stickers);
+  const stickers = FACE_ORDER.flatMap((f) => state.faces[f]);
+  const colors = classifyAll(stickers, FACE_ORDER);
   stickers.forEach((st, i) => { st.color = colors[i]; });
 }
 
@@ -254,11 +270,13 @@ function renderReview() {
     state.faces[f].forEach((st, i) => {
       const b = document.createElement('button');
       b.className = 'sticker';
+      if (i === 4) b.classList.add('center');
       if (st.manual) b.classList.add('manual');
       if (state.selected && state.selected[0] === f && state.selected[1] === i) b.classList.add('selected');
-      b.style.background = COLOR_INFO[st.color].hex;
-      b.setAttribute('aria-label', `${FACE_NAMES[f]} case ${i + 1} : ${COLOR_INFO[st.color].name}`);
-      b.addEventListener('click', () => { state.selected = [f, i]; renderReview(); });
+      b.style.background = faceHex(st.color);
+      b.setAttribute('aria-label', `${FACE_NAMES[f]} case ${i + 1} : couleur ${FACE_NAMES[st.color].toLowerCase()}`);
+      if (i === 4) b.disabled = true; // le centre définit la couleur de la face
+      else b.addEventListener('click', () => { state.selected = [f, i]; renderReview(); });
       stickers.appendChild(b);
     });
     face.appendChild(stickers);
@@ -267,15 +285,14 @@ function renderReview() {
 
   const palette = $('palette');
   palette.innerHTML = '';
-  palette.classList.toggle('disabled', !state.selected);
-  for (const c of COLORS) {
+  for (const f of FACE_ORDER) {
     const b = document.createElement('button');
     b.className = 'swatch';
-    b.style.background = COLOR_INFO[c].hex;
-    b.title = COLOR_INFO[c].name;
-    b.setAttribute('aria-label', COLOR_INFO[c].name);
+    b.style.background = faceHex(f);
+    b.title = `Comme le centre de la face ${FACE_NAMES[f].toLowerCase()}`;
+    b.setAttribute('aria-label', b.title);
     b.disabled = !state.selected;
-    b.addEventListener('click', () => setSelectedColor(c));
+    b.addEventListener('click', () => setSelectedColor(f));
     palette.appendChild(b);
   }
 
@@ -291,11 +308,11 @@ function renderReview() {
   $('btn-solve').disabled = !result.ok;
 }
 
-function setSelectedColor(c) {
+function setSelectedColor(f) {
   if (!state.selected) return;
-  const [f, i] = state.selected;
-  const st = state.faces[f][i];
-  st.color = c;
+  const [face, i] = state.selected;
+  const st = state.faces[face][i];
+  st.color = f;
   st.manual = true;
   reclassify();
   save();

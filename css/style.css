@@ -37,6 +37,11 @@ h2 { font-size: 1.3rem; margin: 0; }
 .tips b { color: var(--text); }
 .instruction { margin: 0; line-height: 1.45; color: var(--muted); }
 .instruction b { color: var(--text); }
+.chip {
+  display: inline-block; width: 1.1em; height: 1.1em;
+  vertical-align: -0.2em; border-radius: 4px;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, .5);
+}
 
 button, .file-btn {
   font: inherit;
@@ -142,6 +147,7 @@ button:disabled { opacity: .45; cursor: not-allowed; }
   aspect-ratio: 1 / 1; padding: 0; border-radius: 3px;
   border: 2px solid transparent;
 }
+.sticker.center { cursor: default; opacity: 1; }
 .sticker.manual { box-shadow: inset 0 0 0 2px rgba(0, 0, 0, .35); }
 .sticker.selected { border-color: #fff; outline: 2px solid #000; }
 

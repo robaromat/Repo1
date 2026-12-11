@@ -1,24 +1,10 @@
 // Détection des couleurs : échantillonnage d'image et classification.
-
-import { COLORS } from './cube.js';
+//
+// Aucune palette fixe : les 6 centres scannés servent de références. Cela
+// fonctionne avec n'importe quel jeu de couleurs (pastels, teintes proches
+// comme bleu clair / bleu foncé) et s'adapte à l'éclairage.
 
 // ---------- Conversions ----------
-
-export function rgbToHsv([r, g, b]) {
-  r /= 255; g /= 255; b /= 255;
-  const max = Math.max(r, g, b);
-  const min = Math.min(r, g, b);
-  const d = max - min;
-  let h = 0;
-  if (d) {
-    if (max === r) h = ((g - b) / d) % 6;
-    else if (max === g) h = (b - r) / d + 2;
-    else h = (r - g) / d + 4;
-    h *= 60;
-    if (h < 0) h += 360;
-  }
-  return [h, max ? d / max : 0, max];
-}
 
 export function rgbToLab([r, g, b]) {
   const lin = (c) => {
@@ -34,77 +20,78 @@ export function rgbToLab([r, g, b]) {
   return [116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)];
 }
 
-function labDistance(a, b) {
-  // Distance Lab où la luminosité compte moins que la teinte :
-  // une même couleur varie surtout en luminosité selon l'éclairage.
-  const dL = (a[0] - b[0]) * 0.5;
-  return Math.hypot(dL, a[1] - b[1], a[2] - b[2]);
+/** Distance perceptuelle (CIE76). La luminosité compte autant que la teinte :
+ *  c'est elle qui distingue un bleu clair d'un bleu foncé. */
+export function colorDistance(rgbA, rgbB) {
+  const a = rgbToLab(rgbA), b = rgbToLab(rgbB);
+  return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 }
 
-// ---------- Classification « à froid » (aperçu en direct) ----------
-
-/** Devine une couleur à partir de la teinte, sans calibration. */
-export function guessColor(rgb) {
-  const [h, s, v] = rgbToHsv(rgb);
-  if (s < 0.28 && v > 0.35) return 'W';
-  if (h >= 330 || h < 14) return 'R';
-  if (h < 38) return 'O';
-  if (h < 75) return 'Y';
-  if (h < 170) return 'G';
-  if (h < 265) return 'B';
-  return 'R';
+export function rgbToHex([r, g, b]) {
+  return '#' + [r, g, b].map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
 }
-
-// ---------- Classification finale (calibrée sur les centres) ----------
 
 /**
- * Attribue une couleur à chaque case en prenant les 6 centres comme
- * références, avec la contrainte « 9 cases par couleur ».
+ * Couleur d'affichage : la photo est souvent sombre et terne. On applique un
+ * gain commun (pour garder l'écart clair / foncé entre couleurs) puis on
+ * renforce la saturation.
+ * @param gain facteur de luminosité commun à tout le cube
+ */
+export function displayRgb([r, g, b], gain = 1, saturation = 1.35) {
+  const y = 0.299 * r + 0.587 * g + 0.114 * b;
+  return [r, g, b].map((v) => Math.max(0, Math.min(255, (y + (v - y) * saturation) * gain)));
+}
+
+/** Gain qui amène le centre le plus lumineux vers 240. */
+export function displayGain(centerRgbs) {
+  const max = Math.max(...centerRgbs.flat(), 1);
+  return Math.min(3, 240 / max);
+}
+
+// ---------- Classification (calibrée sur les centres) ----------
+
+/**
+ * Attribue à chaque case la lettre de la face dont le centre lui ressemble le
+ * plus, avec la contrainte « 9 cases par couleur ».
  *
  * @param stickers tableau de 54 objets {rgb, color, manual} (ordre U R F D L B)
- * @returns tableau de 54 couleurs
+ * @param faceOrder lettres des faces dans le même ordre (U R F D L B)
+ * @returns tableau de 54 lettres de face
  */
-export function classifyAll(stickers) {
-  const centerIdx = [4, 13, 22, 31, 40, 49];
+export function classifyAll(stickers, faceOrder) {
   const refs = {};
-  for (const i of centerIdx) {
-    const st = stickers[i];
-    refs[st.color] = rgbToLab(st.rgb);
-  }
-  // Si deux centres ont la même couleur, on ne peut pas calibrer : on garde la devinette.
-  if (Object.keys(refs).length !== 6) {
-    return stickers.map((st) => st.color);
-  }
+  faceOrder.forEach((f, k) => { refs[f] = rgbToLab(stickers[k * 9 + 4].rgb); });
 
   const result = new Array(54).fill(null);
-  const remaining = Object.fromEntries(COLORS.map((c) => [c, 9]));
+  const remaining = Object.fromEntries(faceOrder.map((f) => [f, 9]));
 
   // Centres et corrections manuelles sont fixés.
   stickers.forEach((st, i) => {
-    if (centerIdx.includes(i) || st.manual) {
-      result[i] = st.color;
-      remaining[st.color]--;
-    }
+    const isCenter = i % 9 === 4;
+    if (isCenter) result[i] = faceOrder[Math.floor(i / 9)];
+    else if (st.manual) result[i] = st.color;
+    if (result[i]) remaining[result[i]]--;
   });
 
   // Toutes les paires (case, couleur) triées par distance ; affectation gloutonne.
   const pairs = [];
+  const labs = stickers.map((st) => rgbToLab(st.rgb));
   stickers.forEach((st, i) => {
     if (result[i]) return;
-    const lab = rgbToLab(st.rgb);
-    for (const c of COLORS) pairs.push([labDistance(lab, refs[c]), i, c]);
+    for (const f of faceOrder) {
+      const a = labs[i], b = refs[f];
+      pairs.push([Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), i, f]);
+    }
   });
   pairs.sort((a, b) => a[0] - b[0]);
 
-  for (const [, i, c] of pairs) {
-    if (result[i] || remaining[c] <= 0) continue;
-    result[i] = c;
-    remaining[c]--;
+  for (const [, i, f] of pairs) {
+    if (result[i] || remaining[f] <= 0) continue;
+    result[i] = f;
+    remaining[f]--;
   }
-  // Si les quotas sont dépassés (corrections manuelles incohérentes), on complète au plus proche.
-  stickers.forEach((st, i) => {
-    if (!result[i]) result[i] = guessColor(st.rgb);
-  });
+  // Quotas dépassés par des corrections manuelles incohérentes : on complète au plus proche.
+  for (const [, i, f] of pairs) if (!result[i]) result[i] = f;
   return result;
 }
 
@@ -123,20 +110,19 @@ function median(values) {
  */
 export function sampleFace(ctx, x, y, size) {
   const cell = size / 3;
-  const inner = cell * 0.45; // on échantillonne le centre de chaque case (évite les bords noirs)
+  const inner = cell * 0.45; // centre de chaque case seulement (évite les bords noirs)
   const out = [];
   for (let row = 0; row < 3; row++) {
     for (let col = 0; col < 3; col++) {
       const cx = x + cell * (col + 0.5);
       const cy = y + cell * (row + 0.5);
-      const sx = Math.round(cx - inner / 2);
-      const sy = Math.round(cy - inner / 2);
       const sw = Math.max(1, Math.round(inner));
-      const data = ctx.getImageData(sx, sy, sw, sw).data;
+      const data = ctx.getImageData(Math.round(cx - inner / 2), Math.round(cy - inner / 2), sw, sw).data;
       const rs = [], gs = [], bs = [];
       for (let p = 0; p < data.length; p += 4) {
         rs.push(data[p]); gs.push(data[p + 1]); bs.push(data[p + 2]);
       }
+      // La médiane écarte les reflets et les petites rayures.
       out.push([median(rs), median(gs), median(bs)]);
     }
   }
