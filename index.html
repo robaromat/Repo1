@@ -5,7 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#111827">
   <title>Rubik Coach</title>
+  <meta name="description" content="Scanne ton Rubik's Cube et laisse-toi guider pas à pas jusqu'à la résolution.">
   <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -22,6 +25,8 @@
       </ol>
       <button id="btn-start" class="primary">Commencer le scan</button>
       <button id="btn-resume" class="secondary hidden">Reprendre le dernier scan</button>
+      <button id="btn-install" class="secondary hidden">📲 Installer l'application</button>
+      <p id="install-hint" class="hint hidden">Pour installer l'app : menu ⋮ de Chrome, puis « Ajouter à l'écran d'accueil ».</p>
     </section>
 
     <!-- Scan d'une face -->

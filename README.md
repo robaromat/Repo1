@@ -29,7 +29,19 @@ Méthode débutant, couche par couche, **sans jamais retourner le cube** (face a
 Chaque mouvement est montré sur un cube 3D (flèche de sens + vue de dessous) avec une phrase explicative.
 Chaque sous-objectif est trouvé par une recherche en largeur sur les formules de la méthode : environ 140 mouvements en moyenne, calcul en ~10 ms.
 
-## Lancer
+## Installer sur Android
+
+L'app est une PWA : une fois publiée, ouvre son adresse dans **Chrome sur Android**, puis touche
+« 📲 Installer l'application » sur l'écran d'accueil (ou menu ⋮ → « Ajouter à l'écran d'accueil »).
+Elle s'ouvre alors en plein écran, avec son icône, et fonctionne hors ligne.
+
+## Publier (GitHub Pages)
+
+Le workflow `.github/workflows/pages.yml` lance les tests puis publie le site à chaque push.
+À activer une fois : **Settings → Pages → Source : GitHub Actions**.
+GitHub Pages sur un dépôt privé demande un compte GitHub Pro ; sinon, rendre le dépôt public.
+
+## Lancer en local
 
 ```bash
 npm start            # http://localhost:8000

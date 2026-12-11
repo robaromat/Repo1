@@ -492,4 +492,36 @@ function init() {
   });
 }
 
+// ---------- Installation (PWA) ----------
+
+function setupInstall() {
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    navigator.serviceWorker.register('sw.js').catch(() => { /* hors ligne indisponible */ });
+  }
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  if (standalone) return;
+
+  let deferred = null;
+  const btn = $('btn-install');
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferred = e;
+    btn.classList.remove('hidden');
+    $('install-hint').classList.add('hidden');
+  });
+  btn.addEventListener('click', async () => {
+    if (!deferred) return;
+    deferred.prompt();
+    await deferred.userChoice;
+    deferred = null;
+    btn.classList.add('hidden');
+  });
+  window.addEventListener('appinstalled', () => btn.classList.add('hidden'));
+  // Android sans invite automatique (navigateur autre que Chrome) : explication manuelle.
+  if (/Android/i.test(navigator.userAgent)) {
+    setTimeout(() => { if (!deferred) $('install-hint').classList.remove('hidden'); }, 3000);
+  }
+}
+
 init();
+setupInstall();
