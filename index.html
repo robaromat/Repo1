@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#111827">
+  <title>Rubik Coach</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <main id="app">
+    <!-- Accueil -->
+    <section id="screen-home" class="screen active">
+      <h1>Rubik Coach</h1>
+      <p class="lead">Prends en photo les 6 faces de ton cube, puis laisse-toi guider étape par étape jusqu'à la résolution.</p>
+      <ol class="tips">
+        <li>Place-toi dans une pièce bien éclairée, sans reflet direct sur le cube.</li>
+        <li>Garde le <b>blanc en haut</b> et le <b>vert face à toi</b> au départ.</li>
+        <li>Cadre la face dans la grille, bien à plat.</li>
+      </ol>
+      <button id="btn-start" class="primary">Commencer le scan</button>
+      <button id="btn-resume" class="secondary hidden">Reprendre le dernier scan</button>
+    </section>
+
+    <!-- Scan d'une face -->
+    <section id="screen-scan" class="screen">
+      <header class="scan-header">
+        <div id="progress" class="progress"></div>
+        <h2 id="scan-title"></h2>
+        <p id="scan-instruction" class="instruction"></p>
+      </header>
+
+      <div id="viewfinder" class="viewfinder">
+        <video id="video" playsinline muted autoplay></video>
+        <img id="still" class="hidden" alt="Photo de la face">
+        <div id="grid" class="grid-overlay"></div>
+        <div id="camera-msg" class="camera-msg hidden"></div>
+      </div>
+
+      <p id="scan-warning" class="warning hidden"></p>
+
+      <div class="scan-actions">
+        <button id="btn-capture" class="primary">📸 Capturer</button>
+        <label class="secondary file-btn">
+          🖼️ Importer une photo
+          <input id="file-input" type="file" accept="image/*" capture="environment" hidden>
+        </label>
+      </div>
+      <div class="scan-actions confirm hidden" id="confirm-actions">
+        <button id="btn-retake" class="secondary">Reprendre</button>
+        <button id="btn-accept" class="primary">Valider cette face</button>
+      </div>
+      <button id="btn-back-home" class="link">Annuler</button>
+    </section>
+
+    <!-- Vérification -->
+    <section id="screen-review" class="screen">
+      <h2>Vérifie ton cube</h2>
+      <p class="instruction">Touche une case pour corriger sa couleur. Touche le nom d'une face pour la reprendre en photo.</p>
+      <div id="net" class="net"></div>
+      <div id="palette" class="palette"></div>
+      <div id="validation" class="validation"></div>
+      <button id="btn-solve" class="primary" disabled>Voir les étapes de résolution</button>
+      <button id="btn-restart" class="link">Tout recommencer</button>
+    </section>
+  </main>
+
+  <canvas id="work-canvas" hidden></canvas>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
