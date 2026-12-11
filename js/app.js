@@ -4,6 +4,9 @@ import {
 import {
   classifyAll, colorDistance, displayGain, displayRgb, rgbToHex, sampleFace,
 } from './colors.js';
+import { fromFacelets, toFacelets, applyMove, CORNER_NAMES, EDGE_NAMES } from './cubie.js';
+import { solve } from './solver.js';
+import { renderCube, describeMove } from './render.js';
 
 const STORAGE_KEY = 'rubik-coach-scan-v2';
 const GRID_RATIO = 0.8;          // la grille occupe 80 % du viseur
@@ -18,6 +21,8 @@ const state = {
   singleFace: null,   // face reprise depuis l'écran de vérification
   pending: null,      // 9 couleurs RGB capturées, en attente de validation
   selected: null,     // [face, index] case sélectionnée pour correction
+  solution: null,     // { stages, steps: [{stage, substep, block, move}], states: [facelets] }
+  index: 0,           // mouvement en cours
 };
 
 let stream = null;
@@ -325,6 +330,128 @@ function retakeFace(f) {
   renderScan();
 }
 
+// ---------- Résolution pas à pas ----------
+
+const STAGE_GOALS = {
+  cross: (c) => `Objectif : une croix ${c('D')} sur la face du bas, chaque arête alignée avec le centre `
+    + 'de la face voisine. Pas de formule à apprendre : on amène chaque arête à sa place.',
+  corners: (c) => `Objectif : terminer la face ${c('D')} du bas et la première couronne. Méthode : amène le coin `
+    + 'juste au-dessus de sa place, puis répète la formule « côté, haut, côté inverse, haut inverse » '
+    + '(par exemple R U R\' U\') jusqu\'à ce qu\'il soit bien placé : 1, 3 ou 5 fois.',
+  middle: () => 'Objectif : les 4 arêtes de la couronne du milieu. Amène l\'arête sur la face du haut, '
+    + 'au-dessus du centre de sa couleur, puis insère-la vers la droite ou vers la gauche avec la formule.',
+  topcross: (c) => `Objectif : une croix ${c('U')} sur le dessus (les côtés ne sont pas encore bons). `
+    + 'Formule : F R U R\' U\' F\', 1 à 3 fois selon le dessin (point, L ou ligne).',
+  topedges: () => 'Objectif : chaque arête du haut en face du centre de sa couleur. '
+    + 'Formule : R U R\' U R U2 R\', qui échange des arêtes du haut.',
+  topcorners: () => 'Objectif : chaque coin du haut à sa place, même s\'il est mal tourné. '
+    + 'Formule : U R U\' L\' U R\' U\' L, qui fait tourner trois coins.',
+  orient: (c) => `Objectif : finir ! Chaque coin du haut est tourné avec R' D' R D (2 ou 4 fois) jusqu'à avoir ${c('U')} au-dessus. `
+    + '<b>Le bas a l\'air de se défaire : c\'est normal.</b> Ne t\'arrête pas au milieu et ne tourne pas tout le cube, '
+    + 'seulement la face du haut entre deux coins.',
+};
+
+function pieceChips(name) {
+  return [...name].map(chip).join('');
+}
+
+function substepText(label) {
+  switch (label.type) {
+    case 'edge': {
+      const n = EDGE_NAMES[label.piece];
+      return n.includes('D')
+        ? `Place l'arête ${pieceChips(n)} : ${chip('D')} en bas, contre le centre ${chip(n.replace('D', ''))}.`
+        : `Place l'arête ${pieceChips(n)} entre les centres ${chip(n[0])} et ${chip(n[1])}.`;
+    }
+    case 'corner':
+      return `Place le coin ${pieceChips(CORNER_NAMES[label.piece])} en bas, entre ses trois centres.`;
+    case 'topcross': return `Forme la croix ${chip('U')} sur le dessus.`;
+    case 'topedges': return 'Aligne chaque arête du haut avec le centre de sa couleur.';
+    case 'topcorners': return 'Mets chaque coin du haut à sa place.';
+    case 'twist': return `Tourne le coin en haut, devant à droite, jusqu'à avoir ${chip('U')} sur le dessus.`;
+    case 'nextcorner': return 'Amène le coin suivant en haut, devant à droite (tourne seulement la face du haut).';
+    case 'align': return 'Dernier tour de la face du haut !';
+    default: return '';
+  }
+}
+
+function startSolve() {
+  const facelets = toFaceletString(facesAsColors());
+  let result;
+  try {
+    result = solve(fromFacelets(facelets));
+  } catch (err) {
+    alert(`Impossible de résoudre ce cube : ${err.message}`);
+    return;
+  }
+  const steps = [];
+  result.stages.forEach((st, si) => st.substeps.forEach((ss, ui) => ss.blocks.forEach((b, bi) =>
+    b.moves.forEach((move, mi) => steps.push({ stage: si, substep: ui, block: bi, moveInBlock: mi, move })))));
+  let cube = fromFacelets(facelets);
+  const states = [toFacelets(cube)];
+  for (const st of steps) { cube = applyMove(cube, st.move); states.push(toFacelets(cube)); }
+  state.solution = { stages: result.stages, steps, states };
+  state.index = 0;
+  show('solve');
+  renderSolve();
+}
+
+function goTo(i) {
+  const n = state.solution.steps.length;
+  state.index = Math.max(0, Math.min(n, i));
+  renderSolve();
+}
+
+function renderSolve() {
+  const { stages, steps, states } = state.solution;
+  const i = state.index;
+  const done = i >= steps.length;
+  const step = steps[Math.min(i, steps.length - 1)];
+  const stageIdx = done ? stages.length - 1 : step?.stage ?? 0;
+  const stage = stages[stageIdx];
+
+  $('stage-pills').innerHTML = stages.map((st, k) => {
+    const cls = k === stageIdx && !done ? 'pill current' : (k < stageIdx || done) ? 'pill done' : 'pill';
+    return `<button class="${cls}" data-stage="${k}" title="${st.title}">${k + 1}</button>`;
+  }).join('');
+  $('stage-pills').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
+    const k = Number(b.dataset.stage);
+    const first = steps.findIndex((s) => s.stage >= k);
+    goTo(first < 0 ? steps.length : first);
+  }));
+
+  $('stage-title').textContent = done ? 'Cube résolu !' : `Étape ${stageIdx + 1} / 7 — ${stage.title}`;
+  $('hold-reminder').innerHTML = `Tiens le cube comme pour la 1re photo : ${chip('F')} devant toi, ${chip('U')} en haut.`;
+  $('stage-goal').innerHTML = done ? '' : STAGE_GOALS[stage.id](chip);
+
+  const colorOf = (f) => faceHex(f);
+  renderCube($('cube-front'), states[i], colorOf, { view: 'front', move: done ? null : step.move });
+  renderCube($('cube-back'), states[i], colorOf, { view: 'back' });
+
+  $('move-card').classList.toggle('hidden', done);
+  $('solved-card').classList.toggle('hidden', !done);
+  if (!done) {
+    const substep = stage.substeps[step.substep];
+    $('substep-label').innerHTML = substepText(substep.label);
+    // Mouvements de la sous-étape, regroupés par formule.
+    let k = steps.findIndex((s) => s.stage === step.stage && s.substep === step.substep);
+    $('move-seq').innerHTML = substep.blocks.map((b) => {
+      const chips = b.moves.map((m) => {
+        const cls = k === i ? 'mv current' : k < i ? 'mv done' : 'mv';
+        k++;
+        return `<span class="${cls}">${m}</span>`;
+      }).join('');
+      return `<span class="block ${b.kind}">${chips}</span>`;
+    }).join('');
+    $('move-name').textContent = step.move;
+    $('move-desc').textContent = describeMove(step.move);
+  }
+
+  $('move-counter').textContent = done ? `${steps.length} mouvements` : `${i + 1} / ${steps.length}`;
+  $('btn-prev').disabled = i === 0;
+  $('btn-next').textContent = done ? 'Nouveau cube' : i === steps.length - 1 ? 'Terminer ✔' : 'Suivant ▶';
+}
+
 // ---------- Initialisation ----------
 
 function startScan() {
@@ -352,10 +479,16 @@ function init() {
     if (state.singleFace) { state.singleFace = null; openReview(); } else show('home');
   });
   $('btn-restart').addEventListener('click', startScan);
-  $('btn-solve').addEventListener('click', () => {
-    // Étape suivante : générer et expliquer la résolution (méthode débutant).
-    console.info('Facettes :', toFaceletString(facesAsColors()));
-    alert('Scan terminé ! Les étapes de résolution arrivent dans la prochaine version.');
+  $('btn-solve').addEventListener('click', startSolve);
+  $('btn-prev').addEventListener('click', () => goTo(state.index - 1));
+  $('btn-next').addEventListener('click', () => {
+    if (state.index >= state.solution.steps.length) startScan(); else goTo(state.index + 1);
+  });
+  $('btn-back-review').addEventListener('click', openReview);
+  document.addEventListener('keydown', (e) => {
+    if (!$('screen-solve').classList.contains('active')) return;
+    if (e.key === 'ArrowRight') goTo(state.index + 1);
+    if (e.key === 'ArrowLeft') goTo(state.index - 1);
   });
 }
 

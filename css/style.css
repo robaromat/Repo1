@@ -158,3 +158,47 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 .validation p { margin: 4px 0; }
 .validation.ok { background: rgba(34, 197, 94, .15); color: #bbf7d0; }
 .validation.error { background: rgba(239, 68, 68, .15); color: #fecaca; }
+
+/* Résolution */
+.stage-pills { display: flex; gap: 6px; }
+.pill {
+  flex: 1; padding: 6px 0; border-radius: 8px;
+  background: var(--panel); color: var(--muted); font-size: .85rem;
+}
+.pill.done { background: rgba(34, 197, 94, .25); color: #bbf7d0; }
+.pill.current { background: var(--accent); color: #052e16; font-weight: 700; }
+.hold { margin: 0; font-size: .9rem; color: var(--muted); }
+.cube-views { display: grid; grid-template-columns: 2fr 1fr; align-items: end; gap: 8px; }
+.cube-svg { width: 100%; height: auto; display: block; }
+.back-view { margin: 0; text-align: center; color: var(--muted); font-size: .7rem; }
+.face-bg { fill: #0b0b0b; stroke: #0b0b0b; stroke-width: .06; stroke-linejoin: round; }
+.facelet { stroke: rgba(0, 0, 0, .35); stroke-width: .02; }
+.arrow-outline { fill: none; stroke: #000; stroke-width: .3; stroke-linecap: round; opacity: .6; }
+.arrow-line { fill: none; stroke: #facc15; stroke-width: .17; stroke-linecap: round; }
+.arrow-head { fill: #facc15; stroke: #000; stroke-width: .05; }
+.arrow-label { font: 700 .5px system-ui, sans-serif; fill: #facc15; stroke: #000; stroke-width: .04; paint-order: stroke; }
+
+.move-card {
+  background: var(--panel); border-radius: var(--radius);
+  padding: 12px 14px; display: flex; flex-direction: column; gap: 10px;
+}
+.move-card.solved { font-size: 1.2rem; text-align: center; padding: 20px; }
+.substep-label { margin: 0; line-height: 1.45; }
+.move-seq { display: flex; flex-wrap: wrap; gap: 6px; }
+.block { display: inline-flex; gap: 3px; padding: 3px; border-radius: 8px; background: rgba(255, 255, 255, .06); }
+.mv {
+  min-width: 30px; padding: 3px 6px; border-radius: 6px; text-align: center;
+  font: 600 .95rem ui-monospace, Menlo, monospace; color: var(--muted);
+}
+.mv.done { opacity: .4; }
+.mv.current { background: #facc15; color: #111; }
+.move-now { display: flex; align-items: center; gap: 12px; }
+.move-name {
+  font: 800 2rem ui-monospace, Menlo, monospace; color: #facc15;
+  min-width: 64px; text-align: center;
+}
+.player { display: grid; grid-template-columns: 64px 1fr 2fr; align-items: center; gap: 10px; }
+.counter { text-align: center; color: var(--muted); font-variant-numeric: tabular-nums; }
+.notation { color: var(--muted); line-height: 1.45; }
+.notation summary { cursor: pointer; color: var(--text); }
+.notation b { color: var(--text); }

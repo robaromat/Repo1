@@ -14,7 +14,20 @@ Web app mobile qui explique, étape par étape, comment résoudre un Rubik's Cub
 - Validation complète : nombre de couleurs, coins/arêtes possibles, coin tourné, arête retournée, pièces échangées.
 - Le scan est conservé dans le navigateur (localStorage).
 
-À suivre : calcul et explication de la résolution (méthode débutant, couche par couche).
+## Étape 2 — Résolution pas à pas (fait)
+
+Méthode débutant, couche par couche, **sans jamais retourner le cube** (face avant et face du haut de la 1re photo) :
+
+1. Croix du bas
+2. Coins du bas (R U R' U')
+3. Deuxième couronne (U R U' R' U' F' U F et son symétrique)
+4. Croix du haut (F R U R' U' F')
+5. Arêtes du haut (R U R' U R U2 R')
+6. Coins du haut à leur place (U R U' L' U R' U' L)
+7. Orientation des coins du haut (R' D' R D)
+
+Chaque mouvement est montré sur un cube 3D (flèche de sens + vue de dessous) avec une phrase explicative.
+Chaque sous-objectif est trouvé par une recherche en largeur sur les formules de la méthode : environ 140 mouvements en moyenne, calcul en ~10 ms.
 
 ## Lancer
 
@@ -30,4 +43,7 @@ La caméra exige HTTPS (ou `localhost`). Pour tester sur téléphone, héberger 
 - `index.html`, `css/style.css` : interface
 - `js/app.js` : écrans, caméra, capture
 - `js/colors.js` : échantillonnage et classification des couleurs
-- `js/cube.js` : modèle du cube, ordre de scan, validation, chaîne de facettes (format Kociemba)
+- `js/cube.js` : ordre de scan, validation, chaîne de facettes (format Kociemba)
+- `js/cubie.js` : modèle coins/arêtes et mouvements
+- `js/solver.js` : méthode débutant
+- `js/render.js` : cube 3D en SVG, flèches et description des mouvements

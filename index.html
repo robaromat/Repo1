@@ -65,6 +65,48 @@
       <button id="btn-solve" class="primary" disabled>Voir les étapes de résolution</button>
       <button id="btn-restart" class="link">Tout recommencer</button>
     </section>
+
+    <!-- Résolution pas à pas -->
+    <section id="screen-solve" class="screen">
+      <div id="stage-pills" class="stage-pills"></div>
+      <h2 id="stage-title"></h2>
+      <p id="hold-reminder" class="hold"></p>
+      <p id="stage-goal" class="instruction"></p>
+
+      <div class="cube-views">
+        <svg id="cube-front" class="cube-svg" role="img" aria-label="Cube vu de face"></svg>
+        <figure class="back-view">
+          <svg id="cube-back" class="cube-svg" role="img" aria-label="Cube vu de dessous"></svg>
+          <figcaption>Dessous, gauche et arrière</figcaption>
+        </figure>
+      </div>
+
+      <div id="move-card" class="move-card">
+        <p id="substep-label" class="substep-label"></p>
+        <div id="move-seq" class="move-seq"></div>
+        <div class="move-now">
+          <span id="move-name" class="move-name"></span>
+          <span id="move-desc"></span>
+        </div>
+      </div>
+      <div id="solved-card" class="move-card solved hidden">🎉 Bravo, ton cube est résolu !</div>
+
+      <div class="player">
+        <button id="btn-prev" class="secondary" aria-label="Mouvement précédent">◀</button>
+        <span id="move-counter" class="counter"></span>
+        <button id="btn-next" class="primary">Suivant ▶</button>
+      </div>
+
+      <details class="notation">
+        <summary>Comment lire les mouvements ?</summary>
+        <p>Tiens toujours le cube de la même façon. Chaque lettre désigne une face :
+          <b>R</b> droite, <b>L</b> gauche, <b>U</b> haut, <b>D</b> bas, <b>F</b> avant, <b>B</b> arrière.</p>
+        <p>Une lettre seule = un quart de tour dans le sens des aiguilles d'une montre, <b>en regardant cette face</b>.
+          Avec une apostrophe (<b>R'</b>) = dans l'autre sens. Avec un 2 (<b>R2</b>) = un demi-tour.</p>
+        <p>La flèche jaune sur le cube montre toujours le sens à suivre.</p>
+      </details>
+      <button id="btn-back-review" class="link">Revenir au scan</button>
+    </section>
   </main>
 
   <canvas id="work-canvas" hidden></canvas>
