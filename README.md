@@ -8,7 +8,11 @@ Web app mobile qui explique, étape par étape, comment résoudre un Rubik's Cub
 - Import d'une photo possible si la caméra n'est pas disponible.
 - **Aucun schéma de couleurs imposé** : chaque couleur est définie par le centre d'une face. Ça marche avec des cubes pastel ou des teintes proches (bleu clair / bleu foncé, vert / menthe).
 - Ordre guidé : 4 faces latérales (même face en haut, quart de tour à gauche), puis le haut et le bas.
-- Classification par distance perceptuelle (Lab) aux 6 centres, avec la contrainte de 9 cases par couleur.
+- Reconnaissance robuste (`js/recognize.js`) :
+  - calibrage par photo (exposition et balance des blancs propres à chaque prise) ;
+  - logique du cube : chaque coin et chaque arête doit être une vraie pièce, une seule fois, avec orientations et parité possibles (algorithme hongrois) : les erreurs isolées sont corrigées ;
+  - cases douteuses ou corrigées affichées en pointillés.
+- Exposition et balance des blancs de la caméra figées après la 1re photo (si le téléphone le permet).
 - Couleurs d'affichage rehaussées (gain commun + saturation) pour rester lisibles.
 - Écran de vérification : patron du cube, correction d'une case au toucher, reprise d'une face.
 - Validation complète : nombre de couleurs, coins/arêtes possibles, coin tourné, arête retournée, pièces échangées.

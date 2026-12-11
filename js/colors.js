@@ -1,8 +1,5 @@
-// Détection des couleurs : échantillonnage d'image et classification.
-//
-// Aucune palette fixe : les 6 centres scannés servent de références. Cela
-// fonctionne avec n'importe quel jeu de couleurs (pastels, teintes proches
-// comme bleu clair / bleu foncé) et s'adapte à l'éclairage.
+// Couleurs : conversions, couleurs d'affichage et échantillonnage d'image.
+// La reconnaissance elle-même est dans recognize.js.
 
 // ---------- Conversions ----------
 
@@ -46,53 +43,6 @@ export function displayRgb([r, g, b], gain = 1, saturation = 1.35) {
 export function displayGain(centerRgbs) {
   const max = Math.max(...centerRgbs.flat(), 1);
   return Math.min(3, 240 / max);
-}
-
-// ---------- Classification (calibrée sur les centres) ----------
-
-/**
- * Attribue à chaque case la lettre de la face dont le centre lui ressemble le
- * plus, avec la contrainte « 9 cases par couleur ».
- *
- * @param stickers tableau de 54 objets {rgb, color, manual} (ordre U R F D L B)
- * @param faceOrder lettres des faces dans le même ordre (U R F D L B)
- * @returns tableau de 54 lettres de face
- */
-export function classifyAll(stickers, faceOrder) {
-  const refs = {};
-  faceOrder.forEach((f, k) => { refs[f] = rgbToLab(stickers[k * 9 + 4].rgb); });
-
-  const result = new Array(54).fill(null);
-  const remaining = Object.fromEntries(faceOrder.map((f) => [f, 9]));
-
-  // Centres et corrections manuelles sont fixés.
-  stickers.forEach((st, i) => {
-    const isCenter = i % 9 === 4;
-    if (isCenter) result[i] = faceOrder[Math.floor(i / 9)];
-    else if (st.manual) result[i] = st.color;
-    if (result[i]) remaining[result[i]]--;
-  });
-
-  // Toutes les paires (case, couleur) triées par distance ; affectation gloutonne.
-  const pairs = [];
-  const labs = stickers.map((st) => rgbToLab(st.rgb));
-  stickers.forEach((st, i) => {
-    if (result[i]) return;
-    for (const f of faceOrder) {
-      const a = labs[i], b = refs[f];
-      pairs.push([Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), i, f]);
-    }
-  });
-  pairs.sort((a, b) => a[0] - b[0]);
-
-  for (const [, i, f] of pairs) {
-    if (result[i] || remaining[f] <= 0) continue;
-    result[i] = f;
-    remaining[f]--;
-  }
-  // Quotas dépassés par des corrections manuelles incohérentes : on complète au plus proche.
-  for (const [, i, f] of pairs) if (!result[i]) result[i] = f;
-  return result;
 }
 
 // ---------- Échantillonnage d'image ----------

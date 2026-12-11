@@ -2,7 +2,7 @@
 // Stratégie « cache puis mise à jour » : réponse immédiate depuis le cache,
 // nouvelle version téléchargée en arrière-plan pour le prochain lancement.
 
-const CACHE = 'rubik-coach-v1';
+const CACHE = 'rubik-coach-v2';
 const SHELL = [
   './',
   './index.html',
@@ -12,6 +12,7 @@ const SHELL = [
   './js/colors.js',
   './js/cube.js',
   './js/cubie.js',
+  './js/recognize.js',
   './js/render.js',
   './js/solver.js',
   './icons/icon-192.png',

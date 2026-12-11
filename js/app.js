@@ -2,10 +2,11 @@ import {
   FACE_ORDER, FACE_NAMES, SCAN_ORDER, validateCube, toFaceletString,
 } from './cube.js';
 import {
-  classifyAll, colorDistance, displayGain, displayRgb, rgbToHex, sampleFace,
+  colorDistance, displayGain, displayRgb, rgbToHex, sampleFace,
 } from './colors.js';
 import { fromFacelets, toFacelets, applyMove, CORNER_NAMES, EDGE_NAMES } from './cubie.js';
 import { solve } from './solver.js';
+import { recognize } from './recognize.js';
 import { renderCube, describeMove } from './render.js';
 
 const STORAGE_KEY = 'rubik-coach-scan-v2';
@@ -109,6 +110,26 @@ async function startCamera() {
     msg.textContent = 'Accès à la caméra refusé ou impossible. Tu peux importer une photo à la place.';
     msg.classList.toggle('hidden', !!state.pending);
   }
+}
+
+/**
+ * Après la 1re photo, fige l'exposition et la balance des blancs (si le
+ * téléphone le permet) : les 6 faces sont prises dans les mêmes conditions.
+ */
+async function lockCamera() {
+  const track = stream?.getVideoTracks()[0];
+  if (!track?.getCapabilities) return;
+  const caps = track.getCapabilities();
+  const settings = track.getSettings();
+  const adv = {};
+  if (caps.exposureMode?.includes('manual') && settings.exposureTime) {
+    Object.assign(adv, { exposureMode: 'manual', exposureTime: settings.exposureTime });
+  }
+  if (caps.whiteBalanceMode?.includes('manual') && settings.colorTemperature) {
+    Object.assign(adv, { whiteBalanceMode: 'manual', colorTemperature: settings.colorTemperature });
+  }
+  if (!Object.keys(adv).length) return;
+  try { await track.applyConstraints({ advanced: [adv] }); } catch { /* non pris en charge */ }
 }
 
 function stopCamera() {
@@ -232,6 +253,7 @@ function acceptFace() {
     openReview();
     return;
   }
+  if (state.step === 0) lockCamera();
   state.step++;
   if (state.step >= SCAN_ORDER.length) openReview();
   else renderScan();
@@ -242,8 +264,8 @@ function acceptFace() {
 function reclassify() {
   if (!FACE_ORDER.every((f) => state.faces[f])) return;
   const stickers = FACE_ORDER.flatMap((f) => state.faces[f]);
-  const colors = classifyAll(stickers, FACE_ORDER);
-  stickers.forEach((st, i) => { st.color = colors[i]; });
+  const { colors, flags } = recognize(stickers);
+  stickers.forEach((st, i) => { st.color = colors[i]; st.flag = flags[i]; });
 }
 
 function facesAsColors() {
@@ -277,6 +299,7 @@ function renderReview() {
       b.className = 'sticker';
       if (i === 4) b.classList.add('center');
       if (st.manual) b.classList.add('manual');
+      if (st.flag) b.classList.add(`flag-${st.flag}`);
       if (state.selected && state.selected[0] === f && state.selected[1] === i) b.classList.add('selected');
       b.style.background = faceHex(st.color);
       b.setAttribute('aria-label', `${FACE_NAMES[f]} case ${i + 1} : couleur ${FACE_NAMES[st.color].toLowerCase()}`);
@@ -303,9 +326,12 @@ function renderReview() {
 
   const result = validateCube(facesAsColors());
   const box = $('validation');
+  const flagged = FACE_ORDER.flatMap((f) => state.faces[f]).filter((st) => st.flag).length;
   if (result.ok) {
     box.className = 'validation ok';
-    box.innerHTML = '✅ Cube valide ! Tu peux passer à la résolution.';
+    box.innerHTML = '✅ Cube valide ! Tu peux passer à la résolution.'
+      + (flagged ? `<p>👀 ${flagged === 1 ? '1 case est' : `${flagged} cases sont`} en pointillés : `
+        + 'couleur douteuse ou corrigée grâce à la logique du cube. Compare-les avec ton cube.</p>' : '');
   } else {
     box.className = 'validation error';
     box.innerHTML = result.errors.map((e) => `<p>⚠️ ${e}</p>`).join('');
