@@ -98,8 +98,16 @@
 
       <div class="player">
         <button id="btn-prev" class="secondary" aria-label="Mouvement précédent">◀</button>
-        <span id="move-counter" class="counter"></span>
+        <button id="btn-play" class="secondary" aria-label="Lecture automatique jusqu'à la fin de l'étape">▶ Lecture</button>
         <button id="btn-next" class="primary">Suivant ▶</button>
+      </div>
+      <div class="player-info">
+        <span id="move-counter" class="counter"></span>
+        <div class="speed" role="radiogroup" aria-label="Vitesse de lecture">
+          <button data-speed="2600" role="radio">Lent</button>
+          <button data-speed="1600" role="radio">Normal</button>
+          <button data-speed="900" role="radio">Rapide</button>
+        </div>
       </div>
 
       <details class="notation">

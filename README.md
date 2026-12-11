@@ -31,6 +31,7 @@ Méthode débutant, couche par couche, **sans jamais retourner le cube** (face a
 7. Orientation des coins du haut (R' D' R D)
 
 Chaque mouvement est montré sur un cube 3D (flèche de sens + vue de dessous) avec une phrase explicative.
+Mode **lecture** : les mouvements défilent seuls (lent / normal / rapide) et la lecture s'arrête au début de l'étape suivante, pour lire son explication. Barre d'espace = lecture / pause.
 Chaque sous-objectif est trouvé par une recherche en largeur sur les formules de la méthode : environ 140 mouvements en moyenne, calcul en ~10 ms.
 
 ## Installer sur Android

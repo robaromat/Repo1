@@ -51,6 +51,7 @@ function chip(f) {
 // ---------- Navigation et sauvegarde ----------
 
 function show(screen) {
+  if (screen !== 'solve' && play.timer) stopPlay();
   document.querySelectorAll('.screen').forEach((s) => s.classList.remove('active'));
   $(`screen-${screen}`).classList.add('active');
   if (screen === 'scan') startCamera(); else stopCamera();
@@ -441,6 +442,51 @@ function startSolve() {
   renderSolve();
 }
 
+// ---------- Lecture automatique ----------
+
+const SPEED_KEY = 'rubik-coach-speed';
+const play = { timer: null, stage: null, delay: Number(localStorage.getItem(SPEED_KEY)) || 1600 };
+
+/** Fait défiler les mouvements jusqu'au début de l'étape suivante. */
+function startPlay() {
+  const { steps } = state.solution;
+  if (state.index >= steps.length) return;
+  play.stage = steps[state.index].stage;
+  scheduleTick();
+  renderPlay();
+}
+
+function scheduleTick() {
+  clearTimeout(play.timer);
+  play.timer = setTimeout(() => {
+    const { steps } = state.solution;
+    goTo(state.index + 1);
+    $('move-card').classList.remove('tick');
+    void $('move-card').offsetWidth; // relance l'animation
+    $('move-card').classList.add('tick');
+    const next = steps[state.index];
+    if (!next || next.stage !== play.stage) stopPlay(); // étape terminée : on laisse lire l'explication suivante
+    else scheduleTick();
+  }, play.delay);
+}
+
+function stopPlay() {
+  clearTimeout(play.timer);
+  play.timer = null;
+  renderPlay();
+}
+
+function renderPlay() {
+  const btn = $('btn-play');
+  const playing = !!play.timer;
+  btn.textContent = playing ? '⏸ Pause' : '▶ Lecture';
+  btn.classList.toggle('playing', playing);
+  btn.disabled = !state.solution || state.index >= state.solution.steps.length;
+  document.querySelectorAll('.speed button').forEach((b) => {
+    b.setAttribute('aria-checked', String(Number(b.dataset.speed) === play.delay));
+  });
+}
+
 function goTo(i) {
   const n = state.solution.steps.length;
   state.index = Math.max(0, Math.min(n, i));
@@ -460,6 +506,7 @@ function renderSolve() {
     return `<button class="${cls}" data-stage="${k}" title="${st.title}">${k + 1}</button>`;
   }).join('');
   $('stage-pills').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
+    stopPlay();
     const k = Number(b.dataset.stage);
     const first = steps.findIndex((s) => s.stage >= k);
     goTo(first < 0 ? steps.length : first);
@@ -494,6 +541,7 @@ function renderSolve() {
 
   $('move-counter').textContent = done ? `${steps.length} mouvements` : `${i + 1} / ${steps.length}`;
   $('btn-prev').disabled = i === 0;
+  renderPlay();
   $('btn-next').textContent = done ? 'Nouveau cube' : i === steps.length - 1 ? 'Terminer ✔' : 'Suivant ▶';
 }
 
@@ -526,15 +574,24 @@ function init() {
   });
   $('btn-restart').addEventListener('click', startScan);
   $('btn-solve').addEventListener('click', startSolve);
-  $('btn-prev').addEventListener('click', () => goTo(state.index - 1));
+  $('btn-prev').addEventListener('click', () => { stopPlay(); goTo(state.index - 1); });
   $('btn-next').addEventListener('click', () => {
+    stopPlay();
     if (state.index >= state.solution.steps.length) startScan(); else goTo(state.index + 1);
   });
+  $('btn-play').addEventListener('click', () => (play.timer ? stopPlay() : startPlay()));
+  document.querySelectorAll('.speed button').forEach((b) => b.addEventListener('click', () => {
+    play.delay = Number(b.dataset.speed);
+    localStorage.setItem(SPEED_KEY, play.delay);
+    if (play.timer) scheduleTick();
+    renderPlay();
+  }));
   $('btn-back-review').addEventListener('click', openReview);
   document.addEventListener('keydown', (e) => {
     if (!$('screen-solve').classList.contains('active')) return;
-    if (e.key === 'ArrowRight') goTo(state.index + 1);
-    if (e.key === 'ArrowLeft') goTo(state.index - 1);
+    if (e.key === 'ArrowRight') { stopPlay(); goTo(state.index + 1); }
+    if (e.key === 'ArrowLeft') { stopPlay(); goTo(state.index - 1); }
+    if (e.key === ' ') { e.preventDefault(); if (play.timer) stopPlay(); else startPlay(); }
   });
 }
 

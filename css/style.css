@@ -200,7 +200,14 @@ button:disabled { opacity: .45; cursor: not-allowed; }
   font: 800 2rem ui-monospace, Menlo, monospace; color: #facc15;
   min-width: 64px; text-align: center;
 }
-.player { display: grid; grid-template-columns: 64px 1fr 2fr; align-items: center; gap: 10px; }
+.player { display: grid; grid-template-columns: 64px 1fr 1.4fr; align-items: center; gap: 10px; }
+#btn-play.playing { background: #facc15; color: #111; font-weight: 700; }
+.player-info { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.speed { display: flex; gap: 4px; }
+.speed button { padding: 6px 10px; font-size: .85rem; border-radius: 8px; background: var(--panel); color: var(--muted); }
+.speed button[aria-checked="true"] { background: rgba(250, 204, 21, .2); color: #facc15; }
+.move-card.tick { animation: tick .35s ease-out; }
+@keyframes tick { from { box-shadow: 0 0 0 3px rgba(250, 204, 21, .7); } to { box-shadow: 0 0 0 0 rgba(250, 204, 21, 0); } }
 .counter { text-align: center; color: var(--muted); font-variant-numeric: tabular-nums; }
 .notation { color: var(--muted); line-height: 1.45; }
 .notation summary { cursor: pointer; color: var(--text); }
