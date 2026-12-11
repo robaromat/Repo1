@@ -245,11 +245,18 @@ function structuredAssign(cost) {
 
 // ---------- Point d'entrée ----------
 
-/**
- * @param stickers 54 objets {rgb, color, manual} dans l'ordre U R F D L B
- * @returns {{colors: string[], flags: (null|'corrected'|'uncertain')[]}}
- */
-export function recognize(stickers) {
+/** Quart de tour horaire d'une face (9 éléments, ligne par ligne). */
+const ROTATE = [6, 3, 0, 7, 4, 1, 8, 5, 2];
+export function rotateFace(face, quarterTurns) {
+  let out = face;
+  for (let q = 0; q < ((quarterTurns % 4) + 4) % 4; q++) out = ROTATE.map((i) => out[i]);
+  return out;
+}
+
+// Au-delà, trop de cases ont dû être corrigées : le scan est probablement faux.
+export const MAX_CORRECTED = 4;
+
+function analyze(stickers) {
   const fixed = stickers.map((s, i) => (i % 9 === 4 ? FACES[Math.floor(i / 9)] : s.manual ? s.color : null));
   // Calibrage, puis assemblage logique ; l'assemblage (plus fiable) relance le
   // calibrage, jusqu'à stabilité.
@@ -268,13 +275,61 @@ export function recognize(stickers) {
   // Des corrections manuelles incompatibles entre elles : on les respecte, la validation signalera le problème.
   if (colors.some((c, i) => fixed[i] && fixed[i] !== c)) colors = labels;
 
+  let cost = 0;
   const flags = colors.map((c, i) => {
     if (fixed[i]) return null;
+    cost += dist(labs[i], means[c]);
     const d = FACES.map((f) => dist(labs[i], means[f])).sort((a, b) => a - b);
     const nearest = FACES.reduce((b, f) => (dist(labs[i], means[f]) < dist(labs[i], means[b]) ? f : b), FACES[0]);
     if (nearest !== c) return 'corrected';
     if (d[1] - d[0] < UNCERTAIN_MARGIN) return 'uncertain';
     return null;
   });
-  return { colors, flags };
+  return { colors, flags, cost, corrected: flags.filter((f) => f === 'corrected').length };
+}
+
+/**
+ * @param stickers 54 objets {rgb, color, manual} dans l'ordre U R F D L B
+ * @returns {{
+ *   colors: string[], flags: (null|'corrected'|'uncertain')[],
+ *   rotations: {[face]: number}, // quarts de tour horaires à appliquer aux photos
+ *   suspicious: string[],        // faces à reprendre si le scan semble faux
+ * }}
+ * Les couleurs et indicateurs sont donnés pour les faces déjà tournées.
+ */
+
+export function recognize(stickers) {
+  const rotations = {};
+  const arranged = () => FACES.flatMap((f, k) => rotateFace(stickers.slice(k * 9, k * 9 + 9), rotations[f] || 0));
+  let best = analyze(arranged());
+
+  // Une photo prise le cube (ou le téléphone) tourné : on essaie les autres
+  // orientations de chaque face et on garde celle qui forme nettement mieux un vrai cube.
+  for (let pass = 0; pass < 3 && best.corrected > 0; pass++) {
+    let found = null;
+    for (const f of FACES) {
+      const before = rotations[f] || 0;
+      for (const q of [1, 2, 3]) {
+        rotations[f] = (before + q) % 4;
+        const r = analyze(arranged());
+        if (r.corrected <= best.corrected / 2 && r.cost < best.cost * 0.8 && (!found || r.cost < found.r.cost)) {
+          found = { f, q: rotations[f], r };
+        }
+      }
+      rotations[f] = before;
+    }
+    if (!found) break;
+    rotations[found.f] = found.q;
+    best = found.r;
+  }
+  Object.keys(rotations).forEach((f) => { if (!rotations[f]) delete rotations[f]; });
+
+  // Encore trop de corrections : on désigne les faces qui en concentrent le plus.
+  let suspicious = [];
+  if (best.corrected > MAX_CORRECTED) {
+    const perFace = FACES.map((f, k) => [f, best.flags.slice(k * 9, k * 9 + 9).filter((x) => x === 'corrected').length]);
+    const max = Math.max(...perFace.map(([, n]) => n));
+    suspicious = perFace.filter(([, n]) => n >= Math.max(2, max - 1)).map(([f]) => f);
+  }
+  return { colors: best.colors, flags: best.flags, rotations, suspicious };
 }

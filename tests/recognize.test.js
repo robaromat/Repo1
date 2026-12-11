@@ -61,3 +61,26 @@ test('les corrections manuelles sont respectées', () => {
   stickers[0].manual = true;
   assert.equal(recognize(stickers).colors[0], other);
 });
+
+test('une photo prise le cube tourné est détectée et remise dans le bon sens', async () => {
+  const { rotateFace } = await import('../js/recognize.js');
+  const rnd = makeRandom(17);
+  for (let n = 0; n < 30; n++) {
+    const { truth, stickers } = photographedCube(rnd, 1);
+    const k = n % 6, q = 1 + (n % 3);
+    const turned = rotateFace(stickers.slice(k * 9, k * 9 + 9), q);
+    turned.forEach((st, i) => { stickers[k * 9 + i] = st; });
+    const r = recognize(stickers);
+    assert.equal(r.rotations['URFDLB'[k]], (4 - q) % 4);
+    assert.equal(r.colors.join(''), truth);
+  }
+});
+
+test('un scan correct ne déclenche ni rotation ni alerte', () => {
+  const rnd = makeRandom(23);
+  for (let n = 0; n < 50; n++) {
+    const r = recognize(photographedCube(rnd, 1.5).stickers);
+    assert.deepEqual(r.rotations, {});
+    assert.deepEqual(r.suspicious, []);
+  }
+});

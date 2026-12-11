@@ -6,7 +6,7 @@ import {
 } from './colors.js';
 import { fromFacelets, toFacelets, applyMove, CORNER_NAMES, EDGE_NAMES } from './cubie.js';
 import { solve } from './solver.js';
-import { recognize } from './recognize.js';
+import { recognize, rotateFace } from './recognize.js';
 import { renderCube, describeMove } from './render.js';
 
 const STORAGE_KEY = 'rubik-coach-scan-v2';
@@ -24,6 +24,8 @@ const state = {
   selected: null,     // [face, index] case sélectionnée pour correction
   solution: null,     // { stages, steps: [{stage, substep, block, move}], states: [facelets] }
   index: 0,           // mouvement en cours
+  rotated: new Set(), // faces dont la photo a été remise dans le bon sens
+  suspicious: [],     // faces probablement mal scannées
 };
 
 let stream = null;
@@ -264,8 +266,14 @@ function acceptFace() {
 function reclassify() {
   if (!FACE_ORDER.every((f) => state.faces[f])) return;
   const stickers = FACE_ORDER.flatMap((f) => state.faces[f]);
-  const { colors, flags } = recognize(stickers);
-  stickers.forEach((st, i) => { st.color = colors[i]; st.flag = flags[i]; });
+  const { colors, flags, rotations, suspicious } = recognize(stickers);
+  // Photos prises le cube ou le téléphone tourné : on les remet dans le bon sens.
+  for (const [f, q] of Object.entries(rotations)) {
+    state.faces[f] = rotateFace(state.faces[f], q);
+    state.rotated.add(f);
+  }
+  FACE_ORDER.flatMap((f) => state.faces[f]).forEach((st, i) => { st.color = colors[i]; st.flag = flags[i]; });
+  state.suspicious = suspicious;
 }
 
 function facesAsColors() {
@@ -327,11 +335,21 @@ function renderReview() {
   const result = validateCube(facesAsColors());
   const box = $('validation');
   const flagged = FACE_ORDER.flatMap((f) => state.faces[f]).filter((st) => st.flag).length;
-  if (result.ok) {
+  const names = (fs) => fs.map((f) => `${FACE_NAMES[f].toLowerCase()} ${chip(f)}`).join(', ');
+  const rotatedNote = state.rotated.size
+    ? `<p>↻ Photo remise dans le bon sens : face ${names([...state.rotated])}. Vérifie qu'elle correspond à ton cube.</p>` : '';
+  if (result.ok && state.suspicious.length) {
+    result.ok = false;
+    box.className = 'validation error';
+    box.innerHTML = '<p>⚠️ Trop de cases ne correspondent pas à un vrai cube : une photo a sans doute été prise '
+      + `avec le cube mal orienté. Reprends la face ${names(state.suspicious)} (touche son nom) en suivant bien la consigne.</p>`
+      + rotatedNote;
+  } else if (result.ok) {
     box.className = 'validation ok';
     box.innerHTML = '✅ Cube valide ! Tu peux passer à la résolution.'
       + (flagged ? `<p>👀 ${flagged === 1 ? '1 case est' : `${flagged} cases sont`} en pointillés : `
-        + 'couleur douteuse ou corrigée grâce à la logique du cube. Compare-les avec ton cube.</p>' : '');
+        + 'couleur douteuse ou corrigée grâce à la logique du cube. Compare-les avec ton cube.</p>' : '')
+      + rotatedNote;
   } else {
     box.className = 'validation error';
     box.innerHTML = result.errors.map((e) => `<p>⚠️ ${e}</p>`).join('');
@@ -351,6 +369,7 @@ function setSelectedColor(f) {
 }
 
 function retakeFace(f) {
+  state.rotated.delete(f);
   state.singleFace = f;
   show('scan');
   renderScan();
@@ -481,6 +500,7 @@ function renderSolve() {
 // ---------- Initialisation ----------
 
 function startScan() {
+  state.rotated = new Set();
   state.faces = {};
   state.step = 0;
   state.singleFace = null;

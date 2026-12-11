@@ -128,8 +128,9 @@ export function validateCube(faces) {
   for (let slot = 0; slot < 8; slot++) {
     const f = CORNERS[slot].map((i) => s[i]);
     const ori = f.findIndex((x) => x === 'U' || x === 'D');
-    const key = [...f].sort().join('');
-    const piece = CORNER_FACES.findIndex((p) => [...p].sort().join('') === key);
+    // Les couleurs doivent se suivre dans le sens horaire, comme sur une vraie pièce.
+    const cyc = ori < 0 ? '' : [0, 1, 2].map((n) => f[(n + ori) % 3]).join('');
+    const piece = CORNER_FACES.indexOf(cyc);
     if (ori < 0 || piece < 0) {
       errors.push(`Coin impossible (${describe(f)}).`);
       continue;

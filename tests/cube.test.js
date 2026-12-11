@@ -55,3 +55,10 @@ test('deux pièces échangées détectées', () => {
   assert.equal(r.ok, false);
   assert.match(r.errors.join(), /échangées/);
 });
+
+test('coin aux couleurs inversées (impossible sur un vrai cube) détecté', () => {
+  const faces = solvedFaces();
+  // Coin URF avec ses couleurs R et F échangées : même trio de couleurs, mais dans le mauvais sens.
+  [faces.R[0], faces.F[2]] = [faces.F[2], faces.R[0]];
+  assert.equal(validateCube(faces).ok, false);
+});

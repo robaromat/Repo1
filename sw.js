@@ -2,7 +2,7 @@
 // Stratégie « cache puis mise à jour » : réponse immédiate depuis le cache,
 // nouvelle version téléchargée en arrière-plan pour le prochain lancement.
 
-const CACHE = 'rubik-coach-v2';
+const CACHE = 'rubik-coach-v3';
 const SHELL = [
   './',
   './index.html',

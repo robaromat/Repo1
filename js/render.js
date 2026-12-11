@@ -9,7 +9,7 @@ const COS30 = Math.cos(Math.PI / 6);
 
 // Position 3D d'un point (ligne r, colonne c, continus 0..3) de chaque face,
 // dans l'orientation des facettes de Kociemba. `n` = normale sortante.
-const FACE_GEOM = {
+export const FACE_GEOM = {
   U: { n: [0, 1, 0], p: (r, c) => [c, 3, r] },
   R: { n: [1, 0, 0], p: (r, c) => [3, 3 - r, 3 - c] },
   F: { n: [0, 0, 1], p: (r, c) => [c, 3 - r, 3] },
