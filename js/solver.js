@@ -219,7 +219,7 @@ export function solve(state) {
   stages.push({ ...STAGES[6], substeps: compactTurns(substeps) });
 
   if (!isSolved(s)) { const e = new Error('La résolution a échoué.'); e.stages = stages; e.state = s; throw e; }
-  return { stages };
+  return { stages: simplify(stages) };
 }
 
 /** Fusionne les « U » de passage consécutifs (et retire ceux qui s'annulent). */
@@ -240,6 +240,56 @@ function compactTurns(substeps) {
 
 function quarter(m) {
   return m.endsWith('2') ? 2 : m.endsWith("'") ? 3 : 1;
+}
+
+const withQuarters = (face, q) => face + ['', '', '2', "'"][q];
+
+/**
+ * Supprime les allers-retours inutiles sur toute la solution : deux mouvements
+ * consécutifs de la même face sont fusionnés (U + U = U2) ou s'annulent
+ * (U' + U), même d'une formule ou d'une étape à l'autre. Le mouvement fusionné
+ * reste dans la formule qui le précède.
+ */
+function simplify(stages) {
+  // Copie des blocs (certains sont partagés entre sous-étapes).
+  const copy = stages.map((st) => ({
+    ...st,
+    substeps: st.substeps.map((ss) => ({ ...ss, blocks: ss.blocks.map((b) => ({ ...b, moves: [...b.moves] })) })),
+  }));
+  const stack = []; // { block, index } des mouvements conservés
+  for (const st of copy) {
+    for (const ss of st.substeps) {
+      for (const b of ss.blocks) {
+        const original = b.moves;
+        b.moves = [];
+        for (const m of original) {
+          const top = stack[stack.length - 1];
+          const prev = top && top.block.moves[top.index];
+          if (prev && prev[0] === m[0]) {
+            const q = (quarter(prev) + quarter(m)) % 4;
+            if (q) top.block.moves[top.index] = withQuarters(m[0], q);
+            else { top.block.moves.splice(top.index, 1); stack.pop(); }
+            continue;
+          }
+          b.moves.push(m);
+          stack.push({ block: b, index: b.moves.length - 1 });
+        }
+      }
+    }
+  }
+  // On retire ce qui est devenu vide ; une formule raccourcie n'est plus « la » formule.
+  for (const st of copy) {
+    st.substeps = st.substeps
+      .map((ss) => ({
+        ...ss,
+        blocks: ss.blocks.filter((b) => b.moves.length).map((b) => {
+          const alg = b.moves.join(' ');
+          return alg === b.alg ? b : { ...b, alg, kind: b.moves.length === 1 ? 'turn' : b.kind, trimmed: true };
+        }),
+      }))
+      .filter((ss) => ss.blocks.length);
+  }
+  return copy;
 }
 
 /** Liste à plat des mouvements d'une solution. */
