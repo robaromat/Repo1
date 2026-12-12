@@ -20,7 +20,8 @@ Web app mobile qui explique, étape par étape, comment résoudre un Rubik's Cub
 
 ## Étape 2 — Résolution pas à pas (fait)
 
-Méthode débutant, couche par couche, **sans jamais retourner le cube** (face avant et face du haut de la 1re photo) :
+Méthode débutant, couche par couche, **sans jamais retourner le cube** pendant la résolution.
+L'app essaie les 24 façons de tenir le cube et choisit celle qui **conserve le plus d'étapes déjà faites**, puis la plus courte (`js/orient.js`) ; elle indique alors quelle face mettre devant, en haut et en bas.
 
 1. Croix du bas
 2. Coins du bas (R U R' U')
@@ -63,4 +64,5 @@ La caméra exige HTTPS (ou `localhost`). Pour tester sur téléphone, héberger 
 - `js/cube.js` : ordre de scan, validation, chaîne de facettes (format Kociemba)
 - `js/cubie.js` : modèle coins/arêtes et mouvements
 - `js/solver.js` : méthode débutant
+- `js/orient.js` : choix de la meilleure prise en main
 - `js/render.js` : cube 3D en SVG, flèches et description des mouvements
